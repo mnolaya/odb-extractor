@@ -12,7 +12,7 @@ from ._json import load_json_py2
 
 DEFAULT_CONFIG_SETTINGS = {
     "extract": {
-        "average": "arthimetic"
+        "average": "default"
     },
     "nframes": None,
     "export_prefix": "odbex"
@@ -62,16 +62,22 @@ class FieldData:
         ])
         self.avg = None
         self.std = None
+        self.max = None
+        self.min = None
 
-    def arthimetic_average(self):
+    def arithmetic_average(self):
         # type: () -> None
         # Compute average and standard deviation for each frame of data
-        avg, std = [], []
+        avg, std, max_, min_ = [], [], [], []
         for i in range(self.data.shape[0]):
             avg.append(np.mean(self.data[i], axis=0))
             std.append(np.std(self.data[i], axis=0))
+            max_.append(np.max(self.data[i], axis=0))
+            min_.append(np.min(self.data[i], axis=0))
         self.avg = np.array(avg)
         self.std = np.array(std)
+        self.max = np.array(max_)
+        self.min = np.array(min_)
 
     def volume_average(self, ivols):
         # type: (np.ndarray) -> None
@@ -109,7 +115,7 @@ class FieldData:
 
 class ExtractionDefinition:
 
-    def __init__(self, model_component_name, mesh_type, label, fields, average='arthimetic'):
+    def __init__(self, model_component_name, mesh_type, label, fields, average='arithmetic'):
         # type: (str, str, str | int, list[str], str) -> None
         self.model_component_name = model_component_name
         self.mesh_type = mesh_type
@@ -254,8 +260,8 @@ class OdbExtractor:
                     continue
 
                 # Average the data for the region
-                if ed.average_mode == 'arthimetic':
-                    fd.arthimetic_average()
+                if ed.average_mode == 'default' or ed.average_mode == 'arithmetic':
+                    fd.arithmetic_average()
                 elif ed.average_mode == 'volume':
                     fd.volume_average(fd_ivol.data[0])
                 elif ed.average_mode == 'area-weighted':
@@ -265,7 +271,9 @@ class OdbExtractor:
                         except TypeError:
                             coordinates = [node.coordinates for node in self.region.nodes]
                     else:
+                        # print(fd_coords.data.shape)
                         pass
+                        
                     fd.axisymmetric_area_weight(fd_coords.data[0])
                 elif ed.average_mode == 'none':
                     fd.avg = fd.data
